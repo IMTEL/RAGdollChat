@@ -330,8 +330,17 @@ const AgentPage = () => {
         // Handle API errors with proper error messages
         if (error.response) {
           const status = error.response.status;
+          // RAGdoll (FastAPI) sends the reason as `detail`: a string, or a list of
+          // validation errors. `message` is kept for other backends.
+          const data = error.response.data;
+          const detail = Array.isArray(data?.detail)
+            ? data.detail
+                .map((item: { msg?: string }) => item?.msg)
+                .filter(Boolean)
+                .join("; ")
+            : data?.detail;
           const errorMessage =
-            error.response.data?.message || "Unknown error occurred";
+            detail || data?.message || "Unknown error occurred";
 
           let errorTitle = "Error";
 
@@ -344,8 +353,13 @@ const AgentPage = () => {
             errorTitle = "Model Not Found";
           } else if (status === 402) {
             errorTitle = "Insufficient Credits";
+          } else if (status === 502) {
+            // The AI provider refused the agent's API key.
+            errorTitle = "AI Provider Error";
           } else if (status === 503) {
             errorTitle = "Service Error";
+          } else if (status === 504) {
+            errorTitle = "The Model Did Not Answer";
           } else {
             errorTitle = "Communication Error";
           }
